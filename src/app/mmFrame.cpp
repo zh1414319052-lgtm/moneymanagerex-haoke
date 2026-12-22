@@ -63,6 +63,10 @@
 #include "manager/FieldManager.h"
 #include "manager/GeneralReportManager.h"
 #include "manager/PayeeManager.h"
+#include "haoke/HaokeCommon.h"
+#include "haoke/HaokeDialogs.h"
+#include "haoke/HaokeSnapshotManager.h"
+#include "haoke/HaokeUpdater.h"
 #include "manager/PrefManager.h"
 #include "manager/TagManager.h"
 #include "manager/ThemeManager.h"
@@ -193,6 +197,15 @@ EVT_MENU(MENU_CHANGE_ENCRYPT_PASSWORD,         mmFrame::OnChangeEncryptPassword)
 EVT_MENU(MENU_DB_VACUUM,                       mmFrame::OnVacuumDB)
 EVT_MENU(MENU_DB_DEBUG,                        mmFrame::OnDebugDB)
 EVT_MENU(MENU_DB_COOKIE_RESET,                 mmFrame::OnCookieReset)
+
+EVT_MENU(MENU_HAOKE_QUICK_ENTRY,               mmFrame::OnHaokeQuickEntry)
+EVT_MENU(MENU_HAOKE_BILL_IMPORT,               mmFrame::OnHaokeBillImport)
+EVT_MENU(MENU_HAOKE_LAN_SYNC,                  mmFrame::OnHaokeLanSync)
+EVT_MENU(MENU_HAOKE_HEALTH_DASHBOARD,          mmFrame::OnHaokeHealthDashboard)
+EVT_MENU(MENU_HAOKE_CREDIT_CARD,               mmFrame::OnHaokeCreditCard)
+EVT_MENU(MENU_HAOKE_REIMBURSE,                 mmFrame::OnHaokeReimburse)
+EVT_MENU(MENU_HAOKE_SNAPSHOTS,                 mmFrame::OnHaokeSnapshots)
+EVT_MENU(MENU_HAOKE_CHECK_UPDATE,              mmFrame::OnHaokeCheckUpdate)
 
 EVT_MENU(MENU_ASSETS,                          mmFrame::OnAssets)
 EVT_MENU(MENU_CURRENCY,                        mmFrame::OnCurrency)
@@ -369,9 +382,9 @@ mmFrame::mmFrame(
         AboutDialog(this, 4).ShowModal();
     }
 
-    //Check for new version at startup
+    // Check for signed Haoke release update quietly at startup
     if (SettingModel::instance().getBool("UPDATECHECK", true))
-        mmUpdate::checkUpdates(this, true);
+        haoke::HaokeUpdater::checkQuietlyOnStartup(this);
 
     //Show appstart
     if (from_scratch || !dbpath.IsOk()) {
@@ -436,6 +449,7 @@ mmFrame::~mmFrame()
 
 void mmFrame::cleanup()
 {
+    haoke::HaokeUpdater::cancelPendingChecks();
     autoRepeatTransactionsTimer_.Stop();
 
     if (!m_filename.IsEmpty()) // Exiting before file is opened
@@ -811,6 +825,20 @@ void mmFrame::menuEnableItems(bool enable)
 
     menuBar_->FindItem(MENU_DB_VACUUM)->Enable(enable);
     menuBar_->FindItem(MENU_DB_DEBUG)->Enable(enable);
+
+    for (int hid : {
+        MENU_HAOKE_QUICK_ENTRY,
+        MENU_HAOKE_BILL_IMPORT,
+        MENU_HAOKE_LAN_SYNC,
+        MENU_HAOKE_HEALTH_DASHBOARD,
+        MENU_HAOKE_CREDIT_CARD,
+        MENU_HAOKE_REIMBURSE,
+        MENU_HAOKE_SNAPSHOTS
+    }) {
+        if (wxMenuItem* item = menuBar_->FindItem(hid)) {
+            item->Enable(enable);
+        }
+    }
 
     toolbarEnableItems(enable);
 }
@@ -1210,8 +1238,7 @@ wxTreeItemId mmFrame::FindItemByPath(wxTreeCtrl* tree, const std::string& path)
 
     wxTreeItemId current = tree->GetRootItem();
 
-    if (!std::getline(ss, segment, '/')) return wxTreeItemId();
-    if (tree->GetItemText(current).ToStdString() != segment)
+    if (!std::getline(ss, segment, '/'))
         return wxTreeItemId();
 
     while (std::getline(ss, segment, '/')) {
@@ -1219,10 +1246,8 @@ wxTreeItemId mmFrame::FindItemByPath(wxTreeCtrl* tree, const std::string& path)
         wxTreeItemIdValue cookie;
         wxTreeItemId child = tree->GetFirstChild(current, cookie);
 
-        while (child.IsOk())
-        {
-            if (tree->GetItemText(child).ToStdString() == segment)
-            {
+        while (child.IsOk()) {
+            if (tree->GetItemText(child).ToStdString() == segment) {
                 current = child;
                 found = true;
                 break;
@@ -1230,7 +1255,8 @@ wxTreeItemId mmFrame::FindItemByPath(wxTreeCtrl* tree, const std::string& path)
             child = tree->GetNextChild(current, cookie);
         }
 
-        if (!found) return wxTreeItemId();
+        if (!found)
+            return wxTreeItemId();
     }
 
     return current;
@@ -1318,7 +1344,8 @@ void mmFrame::collectNavTreeExpanded(wxTreeCtrl* tree, wxTreeItemId item, rapidj
     wxTreeItemIdValue cookie;
     wxTreeItemId child = tree->GetFirstChild(item, cookie);
 
-    while (child.IsOk()) {
+    while (child && child.IsOk())
+    {
         collectNavTreeExpanded(tree, child, array, alloc);
         child = tree->GetNextChild(item, cookie);
     }
@@ -1328,8 +1355,10 @@ void mmFrame::collectNavTreeExpanded(wxTreeCtrl* tree, wxTreeItemId item, rapidj
 std::string mmFrame::getNavTreeItemPath(wxTreeCtrl* tree, wxTreeItemId item)
 {
     std::vector<std::string> parts;
-    while (item.IsOk()) {
-        parts.push_back(tree->GetItemText(item).ToStdString());
+    wxTreeItemId iroot = tree->GetRootItem();
+    while (item && item.IsOk())
+    {
+        parts.push_back(item != iroot ? tree->GetItemText(item).ToStdString() : "");
         item = tree->GetItemParent(item);
     }
 
@@ -2292,11 +2321,41 @@ void mmFrame::createMenu()
         , _t("&About"), _t("About dialog"));
     menuHelp->Append(menuItemAbout);
 
+    wxMenu* menuHaoke = new wxMenu;
+    menuHaoke->Append(MENU_HAOKE_QUICK_ENTRY,
+        haoke::tr("极速记账与智能识别(&Q)\tCtrl+Shift+Q", "&Quick Entry && Smart Parser\tCtrl+Shift+Q"),
+        haoke::tr("使用常用模板或离线智能粘贴识别快速记一笔", "Quick entry with templates & offline smart parser"));
+    menuHaoke->Append(MENU_HAOKE_BILL_IMPORT,
+        haoke::tr("微信/支付宝/银行账单智能导入(&I)", "WeChat / Alipay / Bank Bill &Importer"),
+        haoke::tr("自动识别账单编码、过滤不计收支、单号去重并按规则分类导入", "Smart CSV importer with deduplication & auto-classification"));
+    menuHaoke->AppendSeparator();
+    menuHaoke->Append(MENU_HAOKE_LAN_SYNC,
+        haoke::tr("局域网直连同步（手机扫码）(&L)", "&LAN Direct Sync (Zero Cloud)"),
+        haoke::tr("同一 Wi-Fi 下与安卓端加密直连同步或增量合并，零云端中转", "Direct local Wi-Fi sync & smart merge with Android"));
+    menuHaoke->Append(MENU_HAOKE_SNAPSHOTS,
+        haoke::tr("本地快照与一键时光机回滚(&S)", "Local &Snapshots && Rollback"),
+        haoke::tr("管理本地账本时间轴快照并支持一键安全回滚", "Manage local database snapshots and one-click rollback"));
+    menuHaoke->AppendSeparator();
+    menuHaoke->Append(MENU_HAOKE_HEALTH_DASHBOARD,
+        haoke::tr("月度财务健康体检与预算预警(&H)", "Monthly Financial &Health && Budget Alerts"),
+        haoke::tr("查看储蓄率、环比、红橙绿预算预警与剩余日均可用额度", "View savings rate, MoM trends, and traffic-light budget alerts"));
+    menuHaoke->Append(MENU_HAOKE_CREDIT_CARD,
+        haoke::tr("信用卡账单日、免息期与一键还款(&C)", "&Credit Card Billing && One-Click Repay"),
+        haoke::tr("自动计算已出/未出账单、今日刷卡最长免息卡并一键转账还款", "Track billing cycles, longest interest-free card, and repay"));
+    menuHaoke->Append(MENU_HAOKE_REIMBURSE,
+        haoke::tr("报销、借出与借入往来追踪(&R)", "&Reimburse / Lend / Borrow Tracker"),
+        haoke::tr("追踪待报销与个人借还往来，一键核销到账并还原真实消费", "Track pending reimbursements & loans with one-click settle"));
+    menuHaoke->AppendSeparator();
+    menuHaoke->Append(MENU_HAOKE_CHECK_UPDATE,
+        haoke::tr("检查浩科版更新（官方签名）(&U)", "Check for Haoke &Updates (Signed)"),
+        haoke::tr("通过 Ed25519 签名通道手动检查浩科正式版更新", "Manually check for Ed25519-signed Haoke official updates"));
+
     menuBar_ = new wxMenuBar;
     menuBar_->Append(menu_file, _t("&File"));
     menuBar_->Append(menuAccounts, _t("&Accounts"));
     menuBar_->Append(menuTools, _t("&Tools"));
     menuBar_->Append(menuView, _t("&View"));
+    menuBar_->Append(menuHaoke, haoke::tr("浩科扩展(&K)", "&Haoke Extensions"));
     menuBar_->Append(menuHelp, _t("&Help"));
     SetMenuBar(menuBar_);
 
@@ -2316,8 +2375,10 @@ void mmFrame::createToolBar()
 // wx_BORDER_SUNKEN is too thick on Mac, so we use wxBORDER_SIMPLE instead
 #if defined(__WXMAC__)
     const long style = wxAUI_TB_DEFAULT_STYLE | wxAUI_TB_HORIZONTAL | wxAUI_TB_PLAIN_BACKGROUND | wxBORDER_SIMPLE;
-#else
+#elif defined(__LINUX__)
     const long style = wxAUI_TB_DEFAULT_STYLE | wxAUI_TB_HORIZONTAL | wxAUI_TB_PLAIN_BACKGROUND | wxBORDER_SUNKEN;
+#else
+    const long style = wxAUI_TB_DEFAULT_STYLE | wxAUI_TB_HORIZONTAL | wxAUI_TB_PLAIN_BACKGROUND;
 #endif
     toolBar_ = new wxAuiToolBar(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, style);
     toolBar_->SetToolBorderPadding(1);
@@ -2835,6 +2896,10 @@ void mmFrame::OnVacuumDB(wxCommandEvent& /*event*/)
         wxYES_NO | wxNO_DEFAULT | wxICON_WARNING
     );
     if (msgDlg.ShowModal() == wxID_YES) {
+        haoke::HaokeSnapshotManager::createSnapshot(
+            m_db.get(), m_filename,
+            haoke::tr("数据库压缩优化前自动快照", "Auto snapshot before DB vacuum")
+        );
         const wxString SizeBefore = wxFileName(m_filename).GetHumanReadableSize();
         m_db->Vacuum();
         const wxString SizeAfter = wxFileName(m_filename).GetHumanReadableSize();
@@ -3482,7 +3547,7 @@ void mmFrame::OnHelp(wxCommandEvent& /*event*/)
 
 void mmFrame::OnCheckUpdate(wxCommandEvent& /*event*/)
 {
-    mmUpdate::checkUpdates(this, false);
+    haoke::HaokeUpdater::checkManually(this);
 }
 //----------------------------------------------------------------------------
 
@@ -4818,4 +4883,157 @@ void mmFrame::applyGrmIconMapping(wxTreeItemId& parent_item)
             m_nav_tree_ctrl->SetItemImage(current, x.second, wxTreeItemIcon_Selected);
         }
     }
+}
+
+// =========================================================================
+// Haoke Community Edition Extension Handlers
+// =========================================================================
+
+bool mmFrame::haokeReplaceCurrentDatabase(const wxString& sourceFile, const wxString& reason, wxString& outErr)
+{
+    if (!m_db || m_filename.empty()) {
+        outErr = haoke::tr("当前没有打开的账本文件。", "No open database file.");
+        return false;
+    }
+
+    const bool encrypted = m_db->IsEncrypted();
+    if (!haoke::HaokeSnapshotManager::verifySqliteFile(sourceFile, encrypted, &outErr)) {
+        return false;
+    }
+
+    haoke::SnapshotInfo safetySnap;
+    wxString snapErr;
+    if (!haoke::HaokeSnapshotManager::createSnapshot(m_db.get(), m_filename, reason, &safetySnap, &snapErr)) {
+        outErr = haoke::tr("无法创建回滚前安全快照：", "Failed to create pre-replace safety snapshot: ") + snapErr;
+        return false;
+    }
+
+    const wxString targetPath = m_filename;
+    const wxString savedPass = m_password;
+    autoRepeatTransactionsTimer_.Stop();
+    ShutdownDatabase();
+
+    // Remove WAL/SHM sidecars if present before replacing main DB file
+    if (wxFileExists(targetPath + "-wal")) wxRemoveFile(targetPath + "-wal");
+    if (wxFileExists(targetPath + "-shm")) wxRemoveFile(targetPath + "-shm");
+
+    const bool copied = wxCopyFile(sourceFile, targetPath, true);
+    if (!copied || !openFile(targetPath, false, savedPass)) {
+        // Automatic rollback from safety snapshot
+        ShutdownDatabase();
+        wxCopyFile(safetySnap.filePath, targetPath, true);
+        openFile(targetPath, false, savedPass);
+        DoRecreateNavTreeControl(true);
+        mmLoadColorsFromDatabase();
+        outErr = haoke::tr("目标账本校验或重载失败，已自动从安全快照还原原账本。",
+                           "Failed to load replacement database; automatically rolled back from safety snapshot.");
+        return false;
+    }
+
+    DoRecreateNavTreeControl(true);
+    mmLoadColorsFromDatabase();
+    return true;
+}
+
+void mmFrame::OnHaokeQuickEntry(wxCommandEvent& /*event*/)
+{
+    if (!m_db) return;
+    haoke::FrameBridge bridge;
+    bridge.db = m_db.get();
+    bridge.dbPath = m_filename;
+    bridge.onDataChanged = [this]() {
+        activeReport_ = false;
+        refreshPanelData();
+        RefreshNavigationTree();
+    };
+    haoke::HaokeQuickEntryDialog dlg(this, std::move(bridge));
+    dlg.ShowModal();
+}
+
+void mmFrame::OnHaokeBillImport(wxCommandEvent& /*event*/)
+{
+    if (!m_db) return;
+    haoke::FrameBridge bridge;
+    bridge.db = m_db.get();
+    bridge.dbPath = m_filename;
+    bridge.onDataChanged = [this]() {
+        activeReport_ = false;
+        refreshPanelData();
+        RefreshNavigationTree();
+    };
+    haoke::HaokeBillImportDialog dlg(this, std::move(bridge));
+    dlg.ShowModal();
+}
+
+void mmFrame::OnHaokeLanSync(wxCommandEvent& /*event*/)
+{
+    if (!m_db) return;
+    haoke::FrameBridge bridge;
+    bridge.db = m_db.get();
+    bridge.dbPath = m_filename;
+    bridge.onDataChanged = [this]() {
+        activeReport_ = false;
+        refreshPanelData();
+        RefreshNavigationTree();
+    };
+    bridge.onReplaceDatabase = [this](const wxString& src, const wxString& reason, wxString& err) {
+        return haokeReplaceCurrentDatabase(src, reason, err);
+    };
+    haoke::HaokeLanSyncDialog dlg(this, std::move(bridge));
+    dlg.ShowModal();
+}
+
+void mmFrame::OnHaokeHealthDashboard(wxCommandEvent& /*event*/)
+{
+    if (!m_db) return;
+    haoke::HaokeHealthDashboardDialog dlg(this);
+    dlg.ShowModal();
+}
+
+void mmFrame::OnHaokeCreditCard(wxCommandEvent& /*event*/)
+{
+    if (!m_db) return;
+    haoke::FrameBridge bridge;
+    bridge.db = m_db.get();
+    bridge.dbPath = m_filename;
+    bridge.onDataChanged = [this]() {
+        activeReport_ = false;
+        refreshPanelData();
+        RefreshNavigationTree();
+    };
+    haoke::HaokeCreditCardDialog dlg(this, std::move(bridge));
+    dlg.ShowModal();
+}
+
+void mmFrame::OnHaokeReimburse(wxCommandEvent& /*event*/)
+{
+    if (!m_db) return;
+    haoke::FrameBridge bridge;
+    bridge.db = m_db.get();
+    bridge.dbPath = m_filename;
+    bridge.onDataChanged = [this]() {
+        activeReport_ = false;
+        refreshPanelData();
+        RefreshNavigationTree();
+    };
+    haoke::HaokeReimburseDialog dlg(this, std::move(bridge));
+    dlg.ShowModal();
+}
+
+void mmFrame::OnHaokeSnapshots(wxCommandEvent& /*event*/)
+{
+    if (!m_db) return;
+    haoke::FrameBridge bridge;
+    bridge.db = m_db.get();
+    bridge.dbPath = m_filename;
+    bridge.onReplaceDatabase = [this](const wxString& src, const wxString& reason, wxString& err) {
+        return haokeReplaceCurrentDatabase(src, reason, err);
+    };
+    haoke::HaokeSnapshotDialog dlg(this, std::move(bridge));
+    dlg.ShowModal();
+}
+
+void mmFrame::OnHaokeCheckUpdate(wxCommandEvent& /*event*/)
+{
+    haoke::HaokeUpdater::checkManually(this);
 }

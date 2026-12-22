@@ -192,6 +192,16 @@ public:
         MENU_TREEPOPUP_ACCOUNT_VIEWOPEN,
         MENU_TREEPOPUP_ACCOUNT_VIEWCLOSED,
         AUTO_REPEAT_TRANSACTIONS_TIMER_ID,
+
+        // Haoke Community Edition Extensions
+        MENU_HAOKE_QUICK_ENTRY,
+        MENU_HAOKE_BILL_IMPORT,
+        MENU_HAOKE_LAN_SYNC,
+        MENU_HAOKE_HEALTH_DASHBOARD,
+        MENU_HAOKE_CREDIT_CARD,
+        MENU_HAOKE_REIMBURSE,
+        MENU_HAOKE_SNAPSHOTS,
+        MENU_HAOKE_CHECK_UPDATE,
     };
 
 private:
@@ -485,6 +495,17 @@ private:
     void OnClearRecentFiles(wxCommandEvent& /*event*/);
 
     void OnToolbarRightClick(wxMouseEvent& event);
+
+    // Haoke Community Edition Extension Handlers
+    bool haokeReplaceCurrentDatabase(const wxString& sourceFile, const wxString& reason, wxString& outErr);
+    void OnHaokeQuickEntry(wxCommandEvent& event);
+    void OnHaokeBillImport(wxCommandEvent& event);
+    void OnHaokeLanSync(wxCommandEvent& event);
+    void OnHaokeHealthDashboard(wxCommandEvent& event);
+    void OnHaokeCreditCard(wxCommandEvent& event);
+    void OnHaokeReimburse(wxCommandEvent& event);
+    void OnHaokeSnapshots(wxCommandEvent& event);
+    void OnHaokeCheckUpdate(wxCommandEvent& event);
 };
 
 inline int mmFrame::getHelpFileIndex() const { return helpFileIndex_; }

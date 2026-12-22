@@ -416,7 +416,6 @@ mmTagTextCtrl::mmTagTextCtrl(
     btn_dropdown_->Bind(wxEVT_LEAVE_WINDOW, &mmTagTextCtrl::OnMouseCaptureChange, this);
     btn_dropdown_->Bind(wxEVT_SET_FOCUS, &mmTagTextCtrl::OnFocusChange, this);
     btn_dropdown_->Bind(wxEVT_ENTER_WINDOW, &mmTagTextCtrl::OnMouseCaptureChange, this);
-    btn_dropdown_->Bind(wxEVT_KILL_FOCUS, &mmTagTextCtrl::OnFocusKill, this);
 #endif
 
     v_sizer->Add(h_sizer, 1, wxEXPAND, 0);
@@ -603,28 +602,8 @@ void mmTagTextCtrl::OnMouseCaptureChange(wxMouseEvent& event)
 
 void mmTagTextCtrl::OnFocusChange(wxFocusEvent& event)
 {
-    int winID = event.GetWindow() != nullptr ? event.GetWindow()->GetId() : -1;
-    wxLogDebug("mmTagTextCtrl::OnFocusChange: Txt %b, Btn %b, Win %d", textCtrl_->HasFocus(), btn_dropdown_->HasFocus(), winID);
-    if (btn_dropdown_->HasFocus()){
-        textCtrl_->SetFocus();
-    }
-    else {
-        textCtrl_->Refresh(false);
-        event.Skip();
-    }
-}
-
-void mmTagTextCtrl::OnFocusKill(wxFocusEvent& event)
-{
-    int winID = event.GetWindow() != nullptr ? event.GetWindow()->GetId() : -1;
-    wxLogDebug("mmTagTextCtrl::OnFocusChange: Txt %b, Btn %b, Win %d", textCtrl_->HasFocus(), btn_dropdown_->HasFocus(), winID);
-    if (btn_dropdown_->HasFocus()){
-        textCtrl_->SetFocus();
-    }
-    else {
-        textCtrl_->Refresh(false);
-        event.Skip();
-    }
+    textCtrl_->Refresh(false);
+    event.Skip();
 }
 
 

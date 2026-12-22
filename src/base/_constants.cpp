@@ -117,9 +117,31 @@ const wxString mmex::DATAVERSION = "3";
 const wxString mmex::DEFDATEFORMAT =  "%Y-%m-%d"; //ISO 8601
 const wxString mmex::DEFDELIMTER = ",";
 
-const wxString mmex::getProgramName()
+namespace
+{
+    bool g_active_chinese_ui = false;
+}
+
+void mmex::setActiveChineseUI(bool isChinese)
+{
+    g_active_chinese_ui = isChinese;
+}
+
+bool mmex::isActiveChineseUI()
+{
+    return g_active_chinese_ui;
+}
+
+const wxString mmex::getOfficialBrandName()
 {
     return wxString("Money Manager Ex");
+}
+
+const wxString mmex::getProgramName()
+{
+    if (g_active_chinese_ui)
+        return wxString::FromUTF8("\xE8\xB5\x84\xE9\x87\x91\xE7\xAE\xA1\xE7\x90\x86\xE5\x99\xA8\xE6\x89\xA9\xE5\xB1\x95\xE7\x89\x88");
+    return getOfficialBrandName();
 }
 const wxString mmex::getTitleProgramVersion()
 {
@@ -194,6 +216,7 @@ const wxString mmex::weblink::CoinCapSearch = "http://api.coincap.io/v2/assets?s
 const wxString mmex::weblink::CoinCapHistory = "http://api.coincap.io/v2/assets/%s/history?interval=%s&start=%lld&end=%lld";
 
 const wxString mmex::weblink::GeneralReport = "https://moneymanagerex.org/general-reports/";
+const wxString mmex::weblink::HaokeTools    = "https://haoke.org";
 
 /* End namespace weblink */
 

@@ -4,10 +4,12 @@
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en-US</string>
+    <key>LSHasLocalizedDisplayName</key>
+    <true/>
     <key>CFBundleName</key>
     <string>${MACOSX_BUNDLE_BUNDLE_NAME}</string>
     <key>CFBundleDisplayName</key>
-    <string>Money Manager EX</string>
+    <string>Money Manager Ex</string>
     <key>CFBundleExecutable</key>
     <string>${MACOSX_BUNDLE_EXECUTABLE_NAME}</string>
     <key>CFBundleIdentifier</key>

@@ -23,6 +23,7 @@
 #include "PrefModel.h"
 
 #include "base/_constants.h"
+#include "base/mmPlatform.h"
 #include "util/mmImage.h"
 #include "util/mmNavigatorList.h"
 #include "util/_util.h"
@@ -211,18 +212,27 @@ wxLanguage PrefModel::getLanguageID(const bool get_db)
 
         if (lang_id == -1) {
             auto lang_canonical = SettingModel::instance()
-                .getString("LANGUAGE", wxLocale::GetLanguageCanonicalName(wxLANGUAGE_UNKNOWN));
+                .getString("LANGUAGE", wxEmptyString);
+            lang_canonical.Trim(true).Trim(false);
 
-            for (int lang_code = wxLANGUAGE_DEFAULT; lang_code < wxLANGUAGE_USER_DEFINED; lang_code++) {
-                const auto l = wxLocale::GetLanguageCanonicalName(lang_code);
-                if (lang_canonical == l) {
-                    m_language = static_cast<wxLanguage>(lang_code);
-                    break;
+            if (lang_canonical.IsEmpty() || lang_canonical.CmpNoCase("default") == 0) {
+                m_language = wxLANGUAGE_DEFAULT;
+            }
+            else {
+                m_language = wxLANGUAGE_DEFAULT;
+                for (int lang_code = wxLANGUAGE_DEFAULT + 1; lang_code < wxLANGUAGE_USER_DEFINED; lang_code++) {
+                    const auto l = wxLocale::GetLanguageCanonicalName(lang_code);
+                    if (!l.IsEmpty() && lang_canonical == l) {
+                        m_language = static_cast<wxLanguage>(lang_code);
+                        break;
+                    }
                 }
             }
         }
         else {
-            m_language = static_cast<wxLanguage>(lang_id);
+            m_language = (lang_id == wxLANGUAGE_UNKNOWN)
+                ? wxLANGUAGE_DEFAULT
+                : static_cast<wxLanguage>(lang_id);
         }
     }
 
@@ -643,7 +653,7 @@ void PrefModel::saveTransDateDefault(const int value)
 
 void PrefModel::loadSendUsageStats()
 {
-    m_send_usage_stats = SettingModel::instance().getBool(INIDB_SEND_USAGE_STATS, true);
+    m_send_usage_stats = SettingModel::instance().getBool(INIDB_SEND_USAGE_STATS, false);
 }
 void PrefModel::saveSendUsageStats(const bool value)
 {
@@ -874,10 +884,9 @@ int PrefModel::AccountImageId(const int64 account_id, const bool def, const bool
 const wxString PrefModel::getLanguageCode(const bool get_db)
 {
     PrefModel::getLanguageID(get_db);
-    if (m_language == wxLANGUAGE_UNKNOWN)
-        return wxEmptyString;
-    if (m_language == wxLANGUAGE_DEFAULT)
-        return wxTranslations::Get()->GetBestTranslation("mmex", wxLANGUAGE_ENGLISH_US);
+    if (m_language == wxLANGUAGE_UNKNOWN || m_language == wxLANGUAGE_DEFAULT) {
+        return wxLocale::GetLanguageCanonicalName(mmPlatform::resolvePrimaryUiLanguage());
+    }
 
     const auto lang = wxLocale::GetLanguageCanonicalName(m_language);
     return lang;
@@ -886,6 +895,10 @@ const wxString PrefModel::getLanguageCode(const bool get_db)
 void PrefModel::saveLanguage(const wxLanguage& language)
 {
     m_language = language;
+    if (language == wxLANGUAGE_DEFAULT || language == wxLANGUAGE_UNKNOWN) {
+        SettingModel::instance().saveString("LANGUAGE", "default");
+        return;
+    }
     SettingModel::instance().saveString(
         "LANGUAGE",
         wxLocale::GetLanguageCanonicalName(language)

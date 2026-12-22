@@ -525,6 +525,25 @@ add_executable(${MMEX_EXE} WIN32 MACOSX_BUNDLE
     app/mmFrame.cpp
     app/mmFrame.h
 
+    haoke/HaokeCommon.cpp
+    haoke/HaokeCommon.h
+    haoke/HaokeSnapshotManager.cpp
+    haoke/HaokeSnapshotManager.h
+    haoke/HaokeQuickParser.cpp
+    haoke/HaokeQuickParser.h
+    haoke/HaokeBillImporter.cpp
+    haoke/HaokeBillImporter.h
+    haoke/HaokeQrCode.cpp
+    haoke/HaokeQrCode.h
+    haoke/HaokeLanSync.cpp
+    haoke/HaokeLanSync.h
+    haoke/HaokeFinanceTools.cpp
+    haoke/HaokeFinanceTools.h
+    haoke/HaokeDialogs.cpp
+    haoke/HaokeDialogs.h
+    haoke/HaokeUpdater.cpp
+    haoke/HaokeUpdater.h
+
     "${CMAKE_CURRENT_BINARY_DIR}/versions.h"
     "base/mmPlatform_${MMEX_PLATFDEP}"
 
@@ -572,6 +591,10 @@ target_link_libraries(${MMEX_EXE} PUBLIC
     Lua)
 
 
+
+if(WIN32)
+    target_link_libraries(${MMEX_EXE} PRIVATE ws2_32 iphlpapi)
+endif()
 
 if(MSVC)
     # Based on this http://stackoverflow.com/a/8294669

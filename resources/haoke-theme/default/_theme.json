@@ -1,0 +1,58 @@
+{
+  "theme": {
+    "name": "Frosted Mint Glassmorphism (Haoke Default)",
+    "author": "MMEX Team & Haoke Community",
+    "description": "Style C Frosted Mint Glassmorphism default theme with matched Light (mint-glacier frosted glass) and Dark (aurora frost) palettes.",
+    "url": "https://haoke.org"
+  },
+  "light": {
+    "colors": {
+        "navigationPanelFont": "#0F2537",
+        "navigationPanel": "#E7F4F4",
+        "toolbar": "#ECF6F7",
+        "list": "#F8FBFD",
+        "listPanel": "#EEF6F8",
+        "listAlternative1": "#F2F8FA",
+        "listAlternative2": "#FFFFFF",
+        "listTotal": "#D9F5EE",
+        "listBorder": "#D5E5EC",
+        "listFutureDate": "#5C7285",
+        "htmlPanel": {
+            "background": "#E4F2F4",
+            "foreColor": "#0F2537"
+        },
+        "reports": {
+            "altRow": "#F2F8FA",
+            "credit": "#16A34A",
+            "debit": "#E14D5A",
+            "delta": "#0D9488",
+            "foreColor": "#0F2537"
+        }
+    }
+  },
+  "dark": {
+    "colors": {
+        "navigationPanelFont": "#F0F7FA",
+        "navigationPanel": "#102431",
+        "toolbar": "#102431",
+        "list": "#0D1A25",
+        "listPanel": "#0B1922",
+        "listAlternative1": "#132836",
+        "listAlternative2": "#0F202C",
+        "listTotal": "#15363D",
+        "listBorder": "#1E3645",
+        "listFutureDate": "#9AB0C0",
+        "htmlPanel": {
+            "background": "#0B1922",
+            "foreColor": "#F0F7FA"
+        },
+        "reports": {
+            "altRow": "#132836",
+            "credit": "#34D399",
+            "debit": "#FB7185",
+            "delta": "#2DD4BF",
+            "foreColor": "#F0F7FA"
+        }
+    }
+  }
+}

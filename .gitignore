@@ -17,6 +17,9 @@
 
 # default build dir
 /build/
+/build-win64/
+/dist-win64/
+/dist-macos/
 
 # JetBrains CLion IDE
 .idea

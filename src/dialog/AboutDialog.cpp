@@ -145,6 +145,24 @@ void AboutDialog::initControls()
     wxString html = getProgramDescription(2);
     html.Replace("\n", "<br>");
     hb.addHeader(1, mmex::getProgramName());
+    if (mmex::isActiveChineseUI()) {
+        hb.addText(wxString::FromUTF8(
+            "<p>\xE6\x9C\xAC\xE7\x89\x88\xE4\xB8\xBA\xE5\x9F\xBA\xE4\xBA\x8E Money Manager Ex (MMEX\xEF\xBC\x8CGNU GPL v2)\xE7\x9A\x84\xE6\xB5\xA9\xE7\xA7\x91\xE7\xA4\xBE\xE5\x8C\xBA\xE4\xBA\x8C\xE6\xAC\xA1\xE4\xBC\x98\xE5\x8C\x96\xE7\x89\x88\xEF\xBC\x8C\xE9\x9D\x9E\xE4\xB8\x8A\xE6\xB8\xB8\xE5\xAE\x98\xE6\x96\xB9\xE5\x8F\x91\xE5\xB8\x83\xE3\x80\x82<br>"
+            "\xE6\xB5\xA9\xE7\xA7\x91\xE5\xB7\xA5\xE5\x85\xB7\xE7\xAB\x99\xEF\xBC\x9A<a href='https://www.haoke.org/software/9bd01770af47c65b'>https://haoke.org</a><br>"
+            "\xE6\x9C\xAC\xE7\x89\x88\xE5\xAF\xB9\xE5\xBA\x94\xE6\xBA\x90\xE7\xA0\x81\xEF\xBC\x88GPL v2\xEF\xBC\x89\xEF\xBC\x9A<a href='https://github.com/zh1414319052-lgtm/moneymanagerex-haoke'>moneymanagerex-haoke (GitHub)</a><br>"
+            "\xE4\xB8\x8A\xE6\xB8\xB8\xE5\xAE\x98\xE6\x96\xB9\xE9\xA1\xB9\xE7\x9B\xAE\xEF\xBC\x9A<a href='https://github.com/moneymanagerex/moneymanagerex'>Money Manager Ex (GitHub)</a><br>"
+            "\xE5\xAD\x97\xE4\xBD\x93\xE4\xB8\x8E\xE7\xAC\xAC\xE4\xB8\x89\xE6\x96\xB9\xE7\xBB\x84\xE4\xBB\xB6\xEF\xBC\x9ANoto Sans SC (SIL OFL 1.1) / wxWidgets / SQLite / libcurl / RapidJSON</p>"
+        ));
+    }
+    else {
+        hb.addText(
+            "<p>Haoke Community Edition based on Money Manager Ex (MMEX, GNU GPL v2); not an official upstream release.<br>"
+            "Haoke Tools: <a href='https://www.haoke.org/software/9bd01770af47c65b'>https://haoke.org</a><br>"
+            "Modified corresponding source (GPL v2): <a href='https://github.com/zh1414319052-lgtm/moneymanagerex-haoke'>moneymanagerex-haoke (GitHub)</a><br>"
+            "Upstream project: <a href='https://github.com/moneymanagerex/moneymanagerex'>Money Manager Ex (GitHub)</a><br>"
+            "Fonts &amp; third-party: Noto Sans SC (SIL OFL 1.1), wxWidgets, SQLite, libcurl, RapidJSON.</p>"
+        );
+    }
     hb.addText(html);
     hb.end(true);
     html = hb.getHTMLText();

@@ -644,16 +644,13 @@ void JournalPanel::filterList()
     mmDate range_start = m_date_range.rangeStartN().value();
     mmDate range_end = m_date_range.rangeEndN().value();
 
-    // If unbounded "All" filter is selected, then extract all transactions if future transactions are needed
-    // and maximum future range for scheduled transactions is 30 days.
-    // For everything else use whatever the end date is.
-    mmDate extract_end = ignore_future ? range_end : mmDate::max();;
-    mmDate scheduled_range_end = mmDate::today().plusDateSpan(wxDateSpan::Days(30));
-    if (m_date_range.rangeName() != m_date_range_a[0].getName()) // Check for "All" range
-    {
-        scheduled_range_end = range_end;
-        extract_end = range_end;
-    }
+    // Fix #8670: Any open-ended range (".. A", such as All, M .. A, -1 M .. A, S .. A)
+    // must include future transactions whenever "Ignore Future Transactions" is OFF.
+    const bool has_open_end = (m_filter_id == FILTER_ID_DATE_RANGE) && m_date_range.getRange().hasOpenEnd();
+    mmDate extract_end = (has_open_end && !ignore_future) ? mmDate::max() : range_end;
+    mmDate scheduled_range_end = has_open_end
+        ? (ignore_future ? range_end : mmDate::today().plusDateSpan(wxDateSpan::Days(30)))
+        : range_end;
 
     int sn = 0; // sequence number
     m_flow = 0.0;
@@ -877,14 +874,10 @@ void JournalPanel::filterList()
         if (isGroup()) {
             if (accountInGroup) {
                 journal_dx.PAYEENAME = journal_dx.real_payee_name(m_account_id);
-                if (!toAccountInGroup) {
-                    journal_dx.m_account_d_id_n = -1; journal_dx.m_amount_d = 0.0;
-                }
             }
             else if (toAccountInGroup) {
                 journal_dx.PAYEENAME = "< " + journal_dx.ACCOUNTNAME;
                 journal_dx.ACCOUNTNAME = journal_dx.TOACCOUNTNAME;
-                journal_dx.m_account_w_id_n = -1; journal_dx.m_amount_w = 0.0;
             }
         }
         else {
@@ -892,12 +885,6 @@ void JournalPanel::filterList()
         }
 
         if (isAccount()) {
-            if (journal_dx.m_account_w_id_n != m_account_id) {
-                journal_dx.m_account_w_id_n = -1; journal_dx.m_amount_w = 0.0;
-            }
-            if (journal_dx.m_account_d_id_n != m_account_id) {
-                journal_dx.m_account_d_id_n = -1; journal_dx.m_amount_d = 0.0;
-            }
             journal_dx.m_account_flow = account_flow;
             journal_dx.m_account_balance = m_balance;
         }

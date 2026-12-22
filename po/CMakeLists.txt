@@ -46,9 +46,31 @@ foreach(POFile ${POFiles})
         set(MODir share/${MMEX_EXE}/${CurrentFile})
     #    set(MODir share/locale/${CurrentFile}/LC_MESSAGES)
     endif()
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${CurrentFile}.mo"
-        DESTINATION ${MODir}
-        RENAME ${MMEX_EXE}.mo)
+    # Map Traditional Chinese locales to Simplified Chinese so all zh* variants show Simplified Chinese
+    if(CurrentFile STREQUAL "zh_TW")
+        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/zh_CN.mo"
+            DESTINATION ${MODir}
+            RENAME ${MMEX_EXE}.mo)
+    else()
+        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${CurrentFile}.mo"
+            DESTINATION ${MODir}
+            RENAME ${MMEX_EXE}.mo)
+    endif()
+
+    if(CurrentFile STREQUAL "zh_CN")
+        foreach(_zh_alias zh_HK zh_SG zh_MO zh-Hans zh-Hant)
+            if(APPLE)
+                set(_zh_dir ${MMEX_EXE}.app/Contents/Resources/${_zh_alias}.lproj)
+            elseif(WIN32)
+                set(_zh_dir bin/${_zh_alias})
+            else()
+                set(_zh_dir share/${MMEX_EXE}/${_zh_alias})
+            endif()
+            install(FILES "${CMAKE_CURRENT_BINARY_DIR}/zh_CN.mo"
+                DESTINATION ${_zh_dir}
+                RENAME ${MMEX_EXE}.mo)
+        endforeach()
+    endif()
 
     list(APPEND MOFiles "${CMAKE_CURRENT_BINARY_DIR}/${CurrentFile}.mo")
 endforeach()

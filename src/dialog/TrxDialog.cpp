@@ -325,6 +325,9 @@ void TrxDialog::dataToControls()
     if (m_journal_d.is_deleted()) {
         w_dialogBase->DisableAll();
     }
+    else if (!is_edit()) {
+        w_dialogBase->SetInitialFocus();
+    }
 }
 
 // -- event handlers

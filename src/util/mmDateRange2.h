@@ -119,6 +119,7 @@ public:
         auto checkingName() const -> const wxString;
         auto checkingDescription() const -> const wxString;
         bool hasPeriodS() const;
+        bool hasOpenEnd() const { return m_ep1 == mmDatePeriod::_A || m_ep2 == mmDatePeriod::_A; }
 
     private:
         static void scanWhiteSpace(StringIt& buffer_i, StringIt buffer_end);

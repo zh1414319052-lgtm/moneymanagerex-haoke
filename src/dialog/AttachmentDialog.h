@@ -56,6 +56,9 @@ private:
     int64 m_attachment_id = -1;
 
     wxDataViewListCtrl* w_list = nullptr;
+    wxCheckBox* w_compress_images = nullptr;
+    wxStaticBitmap* w_preview_bmp = nullptr;
+    wxStaticText* w_preview_info = nullptr;
 
     #ifdef _DEBUG
         bool m_debug = true;
@@ -86,6 +89,7 @@ private:
     void openAttachment();
     void editAttachment();
     void deleteAttachment();
+    void updateImagePreview();
 
 // -- event handlers
 

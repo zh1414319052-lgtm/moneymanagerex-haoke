@@ -66,14 +66,14 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "MoneyManagerEX"
-            VALUE "FileDescription", "Money Management Software"
+            VALUE "CompanyName", "MoneyManagerEX / Haoke Community"
+            VALUE "FileDescription", "Money Manager Ex (Haoke Optimized)"
             VALUE "FileVersion", "@MMEX_VERSION_MAJOR@, @MMEX_VERSION_MINOR@, @MMEX_VERSION_PATCH@"
             VALUE "InternalName", "@MMEX_EXE@"
-            VALUE "LegalCopyright", "Copyright (C) 2017 Money Manager EX (http://www.moneymanagerex.org/)"
+            VALUE "LegalCopyright", "Copyright (C) 2006-2026 Money Manager Ex Developers"
             VALUE "OriginalFilename", "@MMEX_EXE@@CMAKE_EXECUTABLE_SUFFIX@"
-            VALUE "ProductName", "MoneyManagerEx"
-            VALUE "ProductVersion", "@MMEX_VERSION_MAJOR@, @MMEX_VERSION_MINOR@, @MMEX_VERSION_PATCH@"
+            VALUE "ProductName", "Money Manager Ex"
+            VALUE "ProductVersion", "@MMEX_VERSION_FULL@"
         END
     END
     BLOCK "VarFileInfo"

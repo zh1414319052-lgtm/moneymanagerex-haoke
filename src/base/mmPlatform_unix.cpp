@@ -101,3 +101,20 @@ bool mmPlatform::isDarkMode()
 {
     return wxSystemSettings::GetAppearance().IsDark();
 }
+
+wxString mmPlatform::primarySystemLanguageTag()
+{
+    wxString value;
+    if (wxGetEnv("LANGUAGE", &value) && !value.IsEmpty()) {
+        const int colon = value.Find(':');
+        wxString first = (colon != wxNOT_FOUND) ? value.Left(colon) : value;
+        if (!first.IsEmpty() && first != "C" && first != "POSIX")
+            return first;
+    }
+    for (const char* envName : { "LC_ALL", "LC_MESSAGES", "LANG" }) {
+        if (wxGetEnv(envName, &value) && !value.IsEmpty() && value != "C" && value != "POSIX") {
+            return value;
+        }
+    }
+    return wxEmptyString;
+}

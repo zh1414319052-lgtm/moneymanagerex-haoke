@@ -19,6 +19,7 @@
 
 #include "mmApp.h"
 
+#include <algorithm>
 #include "base/_defs.h"
 #include <wx/cmdline.h>
 #include <wx/display.h>
@@ -36,7 +37,9 @@
 #include "util/_simple.h"
 #include "model/SettingModel.h"
 #include "model/UsageModel.h"
+#include "haoke/HaokeUpdater.h"
 #include "mmFrame.h"
+#include <iostream>
 
 //----------------------------------------------------------------------------
 wxIMPLEMENT_APP(mmApp);
@@ -45,6 +48,7 @@ wxIMPLEMENT_APP(mmApp);
 static const wxCmdLineEntryDesc g_cmdLineDesc[] = {
     { wxCMD_LINE_SWITCH, "h", "help", "", wxCMD_LINE_VAL_NONE, wxCMD_LINE_OPTION_HELP },
     { wxCMD_LINE_SWITCH, "s", "silent", "Do not show warning messages at startup.", wxCMD_LINE_VAL_NONE, wxCMD_LINE_PARAM_OPTIONAL },
+    { wxCMD_LINE_SWITCH, "", "haoke-self-test-updater", "Run built-in Ed25519 signed update verifier self-test.", wxCMD_LINE_VAL_NONE, wxCMD_LINE_PARAM_OPTIONAL },
     { wxCMD_LINE_OPTION, "i", "mmexini",
       "where <str> is a path to mmexini.db3"
       "\n\nTo open a determined database(.mmb) file from a shortcut or command line, set the path to the database file as a parameter."
@@ -71,9 +75,35 @@ wxLanguage mmApp::getGUILanguage() const
     return this->m_lang;
 }
 
-bool mmApp::setGUILanguage(wxLanguage lang)
+wxLanguage mmApp::getEffectiveGUILanguage() const
 {
-    if (lang == this->m_lang && lang != wxLANGUAGE_UNKNOWN)
+    return this->m_effective_lang;
+}
+
+static bool isChineseLanguageId(wxLanguage lang)
+{
+    return lang == wxLANGUAGE_CHINESE
+        || lang == wxLANGUAGE_CHINESE_SIMPLIFIED
+        || lang == wxLANGUAGE_CHINESE_SINGAPORE
+        || lang == wxLANGUAGE_CHINESE_TRADITIONAL
+        || lang == wxLANGUAGE_CHINESE_TAIWAN
+        || lang == wxLANGUAGE_CHINESE_HONGKONG
+        || lang == wxLANGUAGE_CHINESE_MACAU;
+}
+
+bool mmApp::setGUILanguage(wxLanguage lang, bool persist)
+{
+    const wxLanguage normalizedPref = (lang == wxLANGUAGE_UNKNOWN) ? wxLANGUAGE_DEFAULT : lang;
+    wxLanguage effectiveLang = (normalizedPref == wxLANGUAGE_DEFAULT)
+        ? mmPlatform::resolvePrimaryUiLanguage()
+        : normalizedPref;
+
+    // Map all Chinese variants in auto-follow mode (and generic Chinese) to Simplified Chinese.
+    if (normalizedPref == wxLANGUAGE_DEFAULT && isChineseLanguageId(effectiveLang)) {
+        effectiveLang = wxLANGUAGE_CHINESE_SIMPLIFIED;
+    }
+
+    if (normalizedPref == this->m_lang && effectiveLang == this->m_effective_lang && this->m_lang != wxLANGUAGE_UNKNOWN)
         return false;
 
     wxTranslations* trans = new wxTranslations;
@@ -82,16 +112,28 @@ bool mmApp::setGUILanguage(wxLanguage lang)
     trans->SetLanguage(wxLANGUAGE_ENGLISH_US);
     trans->AddCatalog("common", wxLANGUAGE_ENGLISH_US);
 
-    trans->SetLanguage(lang);
-    if (!trans->AddStdCatalog()) {
-        wxLogDebug("ERROR: mmApp::setGUILanguage(): cannot add std catalog");
+    bool loaded = false;
+    if (effectiveLang == wxLANGUAGE_ENGLISH_US || effectiveLang == wxLANGUAGE_ENGLISH) {
+        // Explicit English UI: never let wxWidgets scan secondary OS languages (e.g. [en-US, zh-CN]).
+        trans->SetLanguage(wxLANGUAGE_ENGLISH_US);
+        loaded = true;
     }
-    if (trans->AddCatalog("mmex", wxLANGUAGE_ENGLISH_US) ||
-        lang == wxLANGUAGE_ENGLISH_US || lang == wxLANGUAGE_DEFAULT
-    ) {
+    else {
+        trans->SetLanguage(effectiveLang);
+        if (!trans->AddStdCatalog()) {
+            wxLogDebug("ERROR: mmApp::setGUILanguage(): cannot add std catalog");
+        }
+        loaded = trans->AddCatalog("mmex", wxLANGUAGE_ENGLISH_US);
+    }
+
+    if (loaded) {
         wxTranslations::Set(trans);
-        this->m_lang = lang;
-        PrefModel::instance().saveLanguage(lang);
+        this->m_lang = normalizedPref;
+        this->m_effective_lang = effectiveLang;
+        mmex::setActiveChineseUI(isChineseLanguageId(effectiveLang));
+        if (persist) {
+            PrefModel::instance().saveLanguage(normalizedPref);
+        }
         return true;
     }
     else {
@@ -133,7 +175,11 @@ bool mmApp::setGUILanguage(wxLanguage lang)
                 languages_list
             );
             m_lang = wxLANGUAGE_DEFAULT;
-            PrefModel::instance().saveLanguage(m_lang);
+            m_effective_lang = wxLANGUAGE_ENGLISH_US;
+            mmex::setActiveChineseUI(false);
+            if (persist) {
+                PrefModel::instance().saveLanguage(m_lang);
+            }
         }
 
         wxDELETE(trans);
@@ -252,12 +298,20 @@ bool OnInitImpl(mmApp* app)
     ok = ok && mmDateRange2::debug();
 #endif
 
-    /* initialize GUI with best language */
-    wxTranslations* trans = new wxTranslations;
-    trans->SetLanguage(wxLANGUAGE_DEFAULT);
-    trans->AddStdCatalog();
-    trans->AddCatalog("mmex", wxLANGUAGE_ENGLISH_US);
-    wxTranslations::Set(trans);
+    /* initialize GUI with primary OS language (never scanning secondary OS locales) */
+    {
+        const wxLanguage initialLang = mmPlatform::resolvePrimaryUiLanguage();
+        wxTranslations* trans = new wxTranslations;
+        trans->SetLanguage(wxLANGUAGE_ENGLISH_US);
+        trans->AddCatalog("common", wxLANGUAGE_ENGLISH_US);
+        if (initialLang != wxLANGUAGE_ENGLISH_US) {
+            trans->SetLanguage(initialLang);
+            trans->AddStdCatalog();
+            trans->AddCatalog("mmex", wxLANGUAGE_ENGLISH_US);
+        }
+        wxTranslations::Set(trans);
+        mmex::setActiveChineseUI(initialLang == wxLANGUAGE_CHINESE_SIMPLIFIED);
+    }
 
     wxImage::AddHandler(new wxPNGHandler);
     // Resource files
@@ -336,14 +390,21 @@ bool OnInitImpl(mmApp* app)
     /* Initialize Image Handlers */
     wxInitAllImageHandlers();
 
-    /* set preffered GUI language */
-    app->setGUILanguage(PrefModel::instance().getLanguageID());
+    /* set preferred GUI language without overwriting follow-system preference */
+    app->setGUILanguage(PrefModel::instance().getLanguageID(), false);
 
     wxRect rect = GetDefaultMonitorRect();
-    int defValX = rect.GetX() + 50;
-    int defValY = rect.GetY() + 50;
-    int defValW = rect.GetWidth() / 4 * 3;
-    int defValH = rect.GetHeight() / 4 * 3;
+    // Use primary display client area (excluding taskbar/dock) to avoid overflow on 150% DPI screens.
+    if (wxDisplay::GetCount() > 0) {
+        wxRect clientArea = wxDisplay(0u).GetClientArea();
+        if (!clientArea.IsEmpty()) {
+            rect = clientArea;
+        }
+    }
+    int defValW = std::min(rect.GetWidth() * 4 / 5, std::max(rect.GetWidth() - 40, 640));
+    int defValH = std::min(rect.GetHeight() * 4 / 5, std::max(rect.GetHeight() - 40, 520));
+    int defValX = rect.GetX() + std::max(0, (rect.GetWidth() - defValW) / 2);
+    int defValY = rect.GetY() + std::max(0, (rect.GetHeight() - defValH) / 2);
 
     // Load Dimensions of Window, if not found use the 'sensible' values
     int valX = SettingModel::instance().getInt("ORIGINX", defValX);
@@ -354,15 +415,19 @@ bool OnInitImpl(mmApp* app)
     // Check if it 'fits' into any of the windows
     // -- 'fit' means either an exact fit or at least 20% of application is on a visible window)
     bool itFits = false;
+    wxRect matchedArea = rect;
     for (unsigned int i = 0; i < wxDisplay::GetCount(); i++) {
         wxSharedPtr<wxDisplay> display(new wxDisplay(i));
 
-        wxRect displayRect = display->GetGeometry();
+        wxRect displayRect = display->GetClientArea();
+        if (displayRect.IsEmpty())
+            displayRect = display->GetGeometry();
         wxRect savedPosition(valX, valY, valW, valH);
 
         // Check for exact fit.
         if (displayRect.Contains(savedPosition)) {
             itFits = true;
+            matchedArea = displayRect;
             break;
         }
 
@@ -382,6 +447,7 @@ bool OnInitImpl(mmApp* app)
 
         if (percent > 0.2) {
             itFits = true;
+            matchedArea = displayRect;
             break;
         }
     }
@@ -392,6 +458,17 @@ bool OnInitImpl(mmApp* app)
         valY = defValY;
         valW = defValW;
         valH = defValH;
+    }
+    else {
+        // Clamp restored window geometry inside the display client area (150% DPI safety).
+        if (valW > matchedArea.GetWidth()) valW = matchedArea.GetWidth();
+        if (valH > matchedArea.GetHeight()) valH = matchedArea.GetHeight();
+        if (valX < matchedArea.GetX()) valX = matchedArea.GetX();
+        if (valY < matchedArea.GetY()) valY = matchedArea.GetY();
+        if (valX + valW > matchedArea.GetRight() + 1)
+            valX = std::max(matchedArea.GetX(), matchedArea.GetRight() + 1 - valW);
+        if (valY + valH > matchedArea.GetBottom() + 1)
+            valY = std::max(matchedArea.GetY(), matchedArea.GetBottom() + 1 - valH);
     }
 
     app->m_frame = new mmFrame(app, mmex::getProgramName(), wxPoint(valX, valY), wxSize(valW, valH));
@@ -419,6 +496,15 @@ bool mmApp::OnInit()
     bool ok = false;
 
     try {
+        for (int i = 1; i < argc; ++i) {
+            if (wxString(argv[i]) == "--haoke-self-test-updater") {
+                std::string report;
+                const bool pass = haoke::HaokeUpdater::runBuiltInFixtureSelfTest(&report);
+                std::cout << "HAOKE_UPDATER_SELF_TEST=" << (pass ? "PASS" : "FAIL")
+                          << " " << report << std::endl;
+                std::exit(pass ? 0 : 1);
+            }
+        }
         ok = wxApp::OnInit() && OnInitImpl(this);
     }
     catch (const wxSQLite3Exception& e) {

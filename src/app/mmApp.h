@@ -36,7 +36,8 @@ public:
     virtual int FilterEvent(wxEvent& event);
 
     wxLanguage getGUILanguage() const;
-    bool setGUILanguage(wxLanguage lang);
+    wxLanguage getEffectiveGUILanguage() const;
+    bool setGUILanguage(wxLanguage lang, bool persist = true);
     virtual void OnInitCmdLine(wxCmdLineParser& parser);
     virtual bool OnCmdLineParsed(wxCmdLineParser& parser);
     mmFrame* m_frame = nullptr;
@@ -59,7 +60,8 @@ private:
 #if defined (__WXMAC__)
     bool OSXOnShouldTerminate(); // called when OSX app is closed from dock
 #endif
-    wxLanguage m_lang; // GUI translation language displayed
+    wxLanguage m_lang; // Stored GUI translation preference (wxLANGUAGE_DEFAULT = follow system)
+    wxLanguage m_effective_lang = wxLANGUAGE_ENGLISH_US; // Active resolved UI language
     wxLocale m_locale;
 };
 

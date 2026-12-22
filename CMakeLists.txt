@@ -71,6 +71,11 @@ if(DEFINED ENV{VCPKG_DEFAULT_TRIPLET} AND NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET "$ENV{VCPKG_DEFAULT_TRIPLET}" CACHE STRING "")
 endif()
 
+# set policies (from upstream PR #8693 for CMake >= 3.31)
+if(POLICY CMP0177)
+    cmake_policy(SET CMP0177 NEW)
+endif()
+
 # Adjusting semantic versioning for alpha/beta/rc version
 IF(MMEX_VERSION_ALPHA EQUAL 0)
     SET(MMEX_VERSION_UNSTABLE Alpha)
@@ -341,7 +346,9 @@ if(CMAKE_VERSION VERSION_LESS 3.25)
     # FindwxWidgets.cmake module will be fixed in CMake 3.25 to support later versions of wxWidgets
     list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/util")
 endif()
-set(wxWidgets_USE_REL_AND_DBG ON)
+if(NOT DEFINED wxWidgets_USE_REL_AND_DBG)
+    set(wxWidgets_USE_REL_AND_DBG ON)
+endif()
 find_package(wxWidgets 2.9.2 REQUIRED
     COMPONENTS core qa html xml aui adv stc webview base
     OPTIONAL_COMPONENTS scintilla)
@@ -503,10 +510,17 @@ MACRO(GETSUBDIRS result curdir)
   SET(${result} ${dirlist})
 ENDMACRO()
 
-# Generate Themes
+# Generate Themes (overlay Haoke Style C assets from tracked resources/haoke-theme/)
 GETSUBDIRS(THEMESDIR "${PROJECT_SOURCE_DIR}/themes/system-themes/")
 FOREACH(THEMENAME ${THEMESDIR})
     set(THEME_DIR "${PROJECT_SOURCE_DIR}/themes/system-themes/${THEMENAME}")
+    if(EXISTS "${PROJECT_SOURCE_DIR}/resources/haoke-theme/${THEMENAME}")
+        set(THEME_STAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/haoke-themes/${THEMENAME}")
+        file(MAKE_DIRECTORY "${THEME_STAGE_DIR}")
+        file(COPY "${THEME_DIR}/" DESTINATION "${THEME_STAGE_DIR}")
+        file(COPY "${PROJECT_SOURCE_DIR}/resources/haoke-theme/${THEMENAME}/" DESTINATION "${THEME_STAGE_DIR}")
+        set(THEME_DIR "${THEME_STAGE_DIR}")
+    endif()
     file(GLOB THEME_DEFAULT_FILES "${THEME_DIR}/*")
     file(GLOB_RECURSE THEME_MEMBERS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${THEME_DIR}/*")
     file(GLOB_RECURSE THEME_FILES LIST_DIRECTORIES false CONFIGURE_DEPENDS "${THEME_DIR}/*")
@@ -559,10 +573,26 @@ if(APPLE)
         MACOSX_BUNDLE_BUNDLE_VERSION ${MMEX_VERSION}${MMEX_VERSION_UNSTABLE_SHORT}
         MACOSX_BUNDLE_SHORT_VERSION_STRING ${MMEX_VERSION}
         MACOSX_BUNDLE_LONG_VERSION_STRING ${MMEX_VERSION_FULL}
-        MACOSX_BUNDLE_COPYRIGHT "Copyright В© 2009-2017 Nikolay\nCopyright В© 2011-2017 LiSheng\nCopyright В© 2013-2017 James, Gabriele\nCopyright В© 2010-2017 Stefano\nCopyright В© 2009-2010 VaDiM, Wesley Ellis"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright © 2009-2026 Money Manager Ex Developers"
         MACOSX_BUNDLE_ICON_FILE ${MACOSX_APP_ICON_NAME}
         # Set the path to the plist template
         MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/resources/MacOSXBundleInfo.plist.in")
+
+    # Install macOS localized app display names (zh* -> 资金管理器扩展版, en/others -> Money Manager Ex)
+    set(_HAOKE_PLIST_DIR "${CMAKE_CURRENT_BINARY_DIR}/macos_lproj")
+    file(MAKE_DIRECTORY "${_HAOKE_PLIST_DIR}/en" "${_HAOKE_PLIST_DIR}/zh")
+    file(WRITE "${_HAOKE_PLIST_DIR}/en/InfoPlist.strings"
+        "\"CFBundleDisplayName\" = \"Money Manager Ex\";\n\"CFBundleName\" = \"Money Manager Ex\";\n")
+    file(WRITE "${_HAOKE_PLIST_DIR}/zh/InfoPlist.strings"
+        "\"CFBundleDisplayName\" = \"资金管理器扩展版\";\n\"CFBundleName\" = \"资金管理器扩展版\";\n")
+    foreach(_lproj en en_US)
+        install(FILES "${_HAOKE_PLIST_DIR}/en/InfoPlist.strings"
+            DESTINATION "${MMEX_RES_DIR}/${_lproj}.lproj")
+    endforeach()
+    foreach(_lproj zh-Hans zh-Hant zh_CN zh_TW zh_HK zh_SG zh_MO)
+        install(FILES "${_HAOKE_PLIST_DIR}/zh/InfoPlist.strings"
+            DESTINATION "${MMEX_RES_DIR}/${_lproj}.lproj")
+    endforeach()
 endif()
 
 if(WIN32)

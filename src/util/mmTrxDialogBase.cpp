@@ -406,8 +406,32 @@ void mmTrxDialogBase::DataToControls(MODE mode, wxDateTime sdate)
     setCategoryLabel();
 }
 
+void mmTrxDialogBase::SetInitialFocus()
+{
+    auto usable = [](wxWindow* w) { return w && w->IsShown() && w->IsEnabled(); };
+    // Fix #8665 (macOS/cross-platform): guarantee a deterministic focusable start field
+    // so pressing TAB immediately advances through amount/payee instead of getting lost.
+    wxWindow* target = nullptr;
+    if (!m_focus_seq_a.empty()) {
+        for (const auto& item : m_focus_seq_a) {
+            if (usable(item.window)) {
+                target = item.window;
+                break;
+            }
+        }
+    }
+    if (!usable(target) && usable(w_amount_text)) {
+        target = w_amount_text;
+    }
+    if (usable(target)) {
+        target->SetFocus();
+    }
+}
+
 void mmTrxDialogBase::ReInitNew()
 {
+    // Fix #8676 / PR #8685: clear splits from previously saved transaction on Save and New.
+    m_split_a.clear();
     w_amount_text->ChangeValue("");
     w_payee_text->ChangeValue("");
 }
@@ -773,7 +797,10 @@ void mmTrxDialogBase::onNoteSelected(wxCommandEvent& event)
 
 void mmTrxDialogBase::onAttachments(wxCommandEvent& WXUNUSED(event))
 {
-    AttachmentDialog dlg(m_parent, TrxModel::s_ref_type, m_baseData_p->m_id);
+    // Fix #8691: for new or duplicated transactions, operate on temporary ref_id = 0
+    // so duplicating a transaction never exposes or mutates the source transaction's attachments.
+    const int64 ref_id = is_edit() ? m_baseData_p->m_id : 0;
+    AttachmentDialog dlg(m_parent, TrxModel::s_ref_type, ref_id);
     dlg.ShowModal();
 }
 

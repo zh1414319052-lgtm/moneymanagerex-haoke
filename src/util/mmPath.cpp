@@ -170,7 +170,19 @@ const wxString mmPath::getPathResource(EResFile f)
 // use instead of getPathResource(PROGRAM_ICON)
 const wxIcon& mmPath::getProgramIcon()
 {
-    static wxIcon icon(mmexico_xpm);
+    static wxIcon icon;
+    if (!icon.IsOk()) {
+#ifdef __WXMSW__
+        // Load embedded 32-bit MAINICON resource from executable for crisp HiDPI titlebar/taskbar icon
+        wxIcon resIcon("MAINICON", wxBITMAP_TYPE_ICO_RESOURCE);
+        if (resIcon.IsOk()) {
+            icon = resIcon;
+        }
+#endif
+        if (!icon.IsOk()) {
+            icon = wxIcon(mmexico_xpm);
+        }
+    }
     return icon;
 }
 

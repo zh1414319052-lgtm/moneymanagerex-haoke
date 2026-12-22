@@ -66,3 +66,20 @@ bool mmPlatform::isDarkMode()
     }
     return NO;
 }
+
+wxString mmPlatform::primarySystemLanguageTag()
+{
+    @autoreleasepool {
+        NSArray<NSString *> *languages = [NSLocale preferredLanguages];
+        if (languages != nil && [languages count] > 0) {
+            NSString *first = [languages objectAtIndex:0];
+            if (first != nil) {
+                const char *utf8 = [first UTF8String];
+                if (utf8 != nullptr) {
+                    return wxString::FromUTF8(utf8);
+                }
+            }
+        }
+    }
+    return wxEmptyString;
+}

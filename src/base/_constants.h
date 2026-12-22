@@ -50,6 +50,9 @@ extern const wxString DEFDELIMTER;
         Do not use mmex::GetAppName() for such things.
 */
 const wxString getProgramName();
+const wxString getOfficialBrandName();
+void setActiveChineseUI(bool isChinese);
+bool isActiveChineseUI();
 const wxString getTitleProgramVersion();
 const wxString getCaption(const wxString& caption);
 
@@ -92,6 +95,7 @@ namespace weblink
     extern const wxString CoinCapSearch;
     extern const wxString CoinCapHistory;
     extern const wxString GeneralReport;
+    extern const wxString HaokeTools;
 } // namespace weblink
 } // namespace mmex
 

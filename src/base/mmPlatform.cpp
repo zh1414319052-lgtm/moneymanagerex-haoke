@@ -27,3 +27,27 @@ const wxString mmPlatform::platformType()
 {
     return wxPlatformInfo::Get().GetOperatingSystemFamilyName().substr(0, 3).MakeLower();
 }
+
+wxLanguage mmPlatform::resolvePrimaryUiLanguage()
+{
+    wxString tag = primarySystemLanguageTag();
+    tag.Trim(true).Trim(false);
+    tag.MakeLower();
+    tag.Replace("_", "-");
+
+    // Strip encoding / modifier suffixes such as ".utf-8" or "@euro".
+    const int dotPos = tag.Find('.');
+    if (dotPos != wxNOT_FOUND)
+        tag = tag.Left(dotPos);
+    const int atPos = tag.Find('@');
+    if (atPos != wxNOT_FOUND)
+        tag = tag.Left(atPos);
+
+    // Extract only the primary language subtag of the first OS language entry.
+    const int dashPos = tag.Find('-');
+    const wxString primarySubtag = (dashPos != wxNOT_FOUND) ? tag.Left(dashPos) : tag;
+    if (primarySubtag == "zh")
+        return wxLANGUAGE_CHINESE_SIMPLIFIED;
+
+    return wxLANGUAGE_ENGLISH_US;
+}

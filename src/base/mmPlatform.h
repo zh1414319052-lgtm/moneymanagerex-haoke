@@ -20,6 +20,8 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 // Platform-dependent API.
 
+#include <wx/language.h>
+
 class wxFileName;
 class wxString;
 
@@ -37,4 +39,9 @@ struct mmPlatform
     static auto resourceDir() -> const wxFileName;
 
     static bool isDarkMode();
+
+    // First entry of the OS preferred UI language list (never scanning fallback entries).
+    static auto primarySystemLanguageTag() -> wxString;
+    // Maps primary system language: zh* -> wxLANGUAGE_CHINESE_SIMPLIFIED; all others -> wxLANGUAGE_ENGLISH_US.
+    static wxLanguage resolvePrimaryUiLanguage();
 };

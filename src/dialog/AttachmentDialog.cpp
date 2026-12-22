@@ -35,6 +35,8 @@
 #include "model/StockModel.h"
 #include "model/PayeeModel.h"
 #include "model/AttachmentModel.h"
+#include "haoke/HaokeCommon.h"
+#include <wx/image.h>
 
 wxIMPLEMENT_DYNAMIC_CLASS(AttachmentDialog, wxDialog);
 
@@ -149,8 +151,10 @@ void AttachmentDialog::createControls()
 {
     wxBoxSizer* mainBoxSizer = new wxBoxSizer(wxVERTICAL);
 
+    wxBoxSizer* contentRow = new wxBoxSizer(wxHORIZONTAL);
+
     w_list = new wxDataViewListCtrl(this, wxID_ANY,
-        wxDefaultPosition, wxSize(460, 500)/*, wxDV_HORIZ_RULES*/
+        wxDefaultPosition, FromDIP(wxSize(460, 420))/*, wxDV_HORIZ_RULES*/
     );
 
     if (m_debug)
@@ -163,7 +167,39 @@ void AttachmentDialog::createControls()
         wxDropFilesEventHandler(AttachmentDialog::onDropFiles),
         nullptr, this
     );
-    mainBoxSizer->Add(w_list, wxSizerFlags(g_flagsExpand).Border(wxALL, 10));
+    contentRow->Add(w_list, 1, wxEXPAND | wxALL, 8);
+
+    // Feature 7: Live receipt/image thumbnail preview panel
+    wxStaticBoxSizer* previewBox = new wxStaticBoxSizer(
+        wxVERTICAL, this, haoke::tr("小票/附件预览", "Receipt / Attachment Preview")
+    );
+    const wxSize previewSz = FromDIP(wxSize(240, 260));
+    wxBitmap blankBmp(previewSz.GetWidth(), previewSz.GetHeight());
+    w_preview_bmp = new wxStaticBitmap(this, wxID_ANY, blankBmp, wxDefaultPosition, previewSz);
+    w_preview_info = new wxStaticText(this, wxID_ANY,
+        haoke::tr("选中图片附件即可即时预览缩略图", "Select an image attachment to preview"),
+        wxDefaultPosition, FromDIP(wxSize(240, -1)));
+    previewBox->Add(w_preview_bmp, 1, wxALIGN_CENTER | wxALL, 6);
+    previewBox->Add(w_preview_info, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 6);
+    contentRow->Add(previewBox, 0, wxEXPAND | wxTOP | wxRIGHT | wxBOTTOM, 8);
+
+    mainBoxSizer->Add(contentRow, 1, wxEXPAND);
+
+    // Feature 7: Automatic receipt image compression toggle
+    w_compress_images = new wxCheckBox(
+        this, wxID_ANY,
+        haoke::tr(
+            "导入小票/凭证图片时自动无损感压缩（最长边 ≤1280px，JPEG 78%，节省存储空间）",
+            "Auto-compress imported receipt images (max 1280px, JPEG 78% to save disk space)"
+        )
+    );
+    w_compress_images->SetValue(InfoModel::instance().getBool("HAOKE_COMPRESS_RECEIPT_IMAGES", true));
+    w_compress_images->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+        if (w_compress_images) {
+            InfoModel::instance().saveBool("HAOKE_COMPRESS_RECEIPT_IMAGES", w_compress_images->GetValue());
+        }
+    });
+    mainBoxSizer->Add(w_compress_images, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10);
 
     wxPanel* buttons_panel = new wxPanel(this, wxID_ANY);
     mainBoxSizer->Add(buttons_panel, wxSizerFlags(g_flagsV).Center());
@@ -210,6 +246,7 @@ void AttachmentDialog::fillControls()
             m_attachment_id = att_d.m_id;
         }
     }
+    updateImagePreview();
 }
 
 // -- methods
@@ -251,11 +288,34 @@ void AttachmentDialog::addAttachment(wxString file)
     wxString new_file_name = wxString::Format("%s_%lld_Attach%i",
         m_ref_type.key_n(), m_ref_id, last_num + 1
     );
-    if (!file_ext.empty())
-        new_file_name += "." + file_ext;
+    wxString importSource = file;
+    wxString tempCompressedFile;
+    wxString effectiveExt = file_ext;
+
+    if (w_compress_images && w_compress_images->GetValue() && haoke::isSupportedImageExtension(file_ext)) {
+        tempCompressedFile = wxFileName::CreateTempFileName("haoke_rcpt_") + ".jpg";
+        uint64_t srcBytes = 0, dstBytes = 0;
+        if (haoke::compressReceiptImage(file, tempCompressedFile, 1280, 78, &srcBytes, &dstBytes)) {
+            if (dstBytes > 0 && (srcBytes == 0 || dstBytes < srcBytes)) {
+                importSource = tempCompressedFile;
+                effectiveExt = "jpg";
+            }
+            else {
+                wxRemoveFile(tempCompressedFile);
+                tempCompressedFile.clear();
+            }
+        }
+        else {
+            if (wxFileExists(tempCompressedFile)) wxRemoveFile(tempCompressedFile);
+            tempCompressedFile.clear();
+        }
+    }
+
+    if (!effectiveExt.empty())
+        new_file_name += "." + effectiveExt;
 
     if (mmAttachment::copyFile(
-        file,
+        importSource,
         folder + m_ref_type.key_n() + mmAttachment::s_path_sep + new_file_name
     )) {
         AttachmentData new_att_d = AttachmentData();
@@ -270,7 +330,74 @@ void AttachmentDialog::addAttachment(wxString file)
             TrxModel::instance().save_timestamp(m_ref_id);
     }
 
+    if (!tempCompressedFile.empty() && wxFileExists(tempCompressedFile)) {
+        wxRemoveFile(tempCompressedFile);
+    }
+
     fillControls();
+}
+
+void AttachmentDialog::updateImagePreview()
+{
+    if (!w_preview_bmp || !w_preview_info) return;
+
+    const wxSize boxSz = FromDIP(wxSize(240, 260));
+    auto clearPreview = [&](const wxString& label) {
+        wxBitmap empty(boxSz.GetWidth(), boxSz.GetHeight());
+        wxMemoryDC dc(empty);
+        dc.SetBackground(wxBrush(GetBackgroundColour()));
+        dc.Clear();
+        dc.SelectObject(wxNullBitmap);
+        w_preview_bmp->SetBitmap(empty);
+        w_preview_info->SetLabel(label);
+    };
+
+    const AttachmentData* att_n = AttachmentModel::instance().get_idN_data_n(m_attachment_id);
+    if (!att_n) {
+        clearPreview(haoke::tr("选中图片附件即可即时预览缩略图", "Select an image attachment to preview"));
+        return;
+    }
+
+    const wxString fullPath = AttachmentModel::instance().get_data_file(*att_n);
+    const wxString ext = wxFileName(fullPath).GetExt().MakeLower();
+    if (!wxFileExists(fullPath)) {
+        clearPreview(haoke::tr("附件文件不存在", "Attachment file missing"));
+        return;
+    }
+
+    const wxULongLong sz = wxFileName::GetSize(fullPath);
+    const uint64_t bytes = (sz != wxInvalidSize) ? static_cast<uint64_t>(sz.GetValue()) : 0ULL;
+
+    if (!haoke::isSupportedImageExtension(ext)) {
+        clearPreview(wxString::Format(haoke::tr("非图片文件（%s）\n双击可调用系统程序打开",
+                                                "Non-image file (%s)\nDouble-click to open"),
+                                      haoke::formatFileSize(bytes)));
+        return;
+    }
+
+    wxImage img;
+    {
+        wxLogNull suppressLogs;
+        if (!img.LoadFile(fullPath, wxBITMAP_TYPE_ANY) || !img.IsOk()) {
+            clearPreview(haoke::tr("图片预览加载失败", "Failed to load image preview"));
+            return;
+        }
+    }
+
+    const int origW = img.GetWidth();
+    const int origH = img.GetHeight();
+    const double sx = static_cast<double>(boxSz.GetWidth()) / static_cast<double>(std::max(1, origW));
+    const double sy = static_cast<double>(boxSz.GetHeight()) / static_cast<double>(std::max(1, origH));
+    const double scale = std::min(1.0, std::min(sx, sy));
+    const int tw = std::max(1, static_cast<int>(origW * scale));
+    const int th = std::max(1, static_cast<int>(origH * scale));
+    if (tw != origW || th != origH) {
+        img.Rescale(tw, th, wxIMAGE_QUALITY_BILINEAR);
+    }
+
+    w_preview_bmp->SetBitmap(wxBitmap(img));
+    w_preview_info->SetLabel(wxString::Format("%dx%d  |  %s", origW, origH, haoke::formatFileSize(bytes)));
+    Layout();
 }
 
 void AttachmentDialog::openAttachment()
@@ -372,6 +499,7 @@ void AttachmentDialog::onListItemSelected(wxDataViewEvent& event)
 
     if (selected_index >= 0)
         m_attachment_id = static_cast<int64>(w_list->GetItemData(item));
+    updateImagePreview();
 }
 
 void AttachmentDialog::onListItemActivated(wxDataViewEvent& WXUNUSED(event))
