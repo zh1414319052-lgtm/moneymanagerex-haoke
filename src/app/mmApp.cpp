@@ -327,7 +327,8 @@ bool OnInitImpl(mmApp* app)
         if (wxFileName::FileExists(source_file)) {
             const auto file_name = wxFileName(source_file).GetFullName();
             const auto file_etx = wxFileName(file_name).GetExt();
-            if (wxString("mo|css|mmextheme|grm").Contains(file_etx))
+            if (wxString("mo|css|mmextheme|grm|strings|icns").Contains(file_etx)
+                || source_file.Contains(".lproj"))
                 continue;
 
             wxFileInputStream input(source_file);

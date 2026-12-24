@@ -431,27 +431,46 @@ else()
         endif()
     endif()
     if(NOT CURL_FOUND)
-        find_package(CURL REQUIRED COMPONENTS libcurl MODULE)
-        if(NOT CURL_LIBRARIES MATCHES "_imp.lib$|${CMAKE_SHARED_LIBRARY_SUFFIX}$")
-            #add_library(CURL::libcurl STATIC IMPORTED)
-            set_target_properties(CURL::libcurl PROPERTIES
-                INTERFACE_COMPILE_DEFINITIONS CURL_STATICLIB
-                IMPORTED_LINK_INTERFACE_LANGUAGES C
-                IMPORTED_LOCATION "${CURL_LIBRARIES}")
-        else()
-            if(WIN32)
-                set_target_properties(CURL::libcurl PROPERTIES
-                    IMPORTED_IMPLIB "${CURL_LIBRARIES}")
-            else()
+        if(APPLE)
+            find_package(CURL REQUIRED MODULE)
+            if(NOT TARGET CURL::libcurl)
                 add_library(CURL::libcurl SHARED IMPORTED)
                 set_target_properties(CURL::libcurl PROPERTIES
                     IMPORTED_LOCATION "${CURL_LIBRARIES}")
             endif()
+            if(CURL_INCLUDE_DIRS MATCHES "\\.sdk/usr/include$")
+                set_target_properties(CURL::libcurl PROPERTIES
+                    INTERFACE_INCLUDE_DIRECTORIES ""
+                    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "")
+            elseif(CURL_INCLUDE_DIRS)
+                set_target_properties(CURL::libcurl PROPERTIES
+                    INTERFACE_INCLUDE_DIRECTORIES "${CURL_INCLUDE_DIRS}"
+                    INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${CURL_INCLUDE_DIRS}")
+            endif()
+            set(CURL_VERSION ${CURL_VERSION_STRING})
+        else()
+            find_package(CURL REQUIRED COMPONENTS libcurl MODULE)
+            if(NOT CURL_LIBRARIES MATCHES "_imp.lib$|${CMAKE_SHARED_LIBRARY_SUFFIX}$")
+                #add_library(CURL::libcurl STATIC IMPORTED)
+                set_target_properties(CURL::libcurl PROPERTIES
+                    INTERFACE_COMPILE_DEFINITIONS CURL_STATICLIB
+                    IMPORTED_LINK_INTERFACE_LANGUAGES C
+                    IMPORTED_LOCATION "${CURL_LIBRARIES}")
+            else()
+                if(WIN32)
+                    set_target_properties(CURL::libcurl PROPERTIES
+                        IMPORTED_IMPLIB "${CURL_LIBRARIES}")
+                else()
+                    add_library(CURL::libcurl SHARED IMPORTED)
+                    set_target_properties(CURL::libcurl PROPERTIES
+                        IMPORTED_LOCATION "${CURL_LIBRARIES}")
+                endif()
+            endif()
+            set_target_properties(CURL::libcurl PROPERTIES
+                INTERFACE_INCLUDE_DIRECTORIES "${CURL_INCLUDE_DIRS}"
+                INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${CURL_INCLUDE_DIRS}")
+            set(CURL_VERSION ${CURL_VERSION_STRING})
         endif()
-        set_target_properties(CURL::libcurl PROPERTIES
-            INTERFACE_INCLUDE_DIRECTORIES "${CURL_INCLUDE_DIRS}"
-            INTERFACE_SYSTEM_INCLUDE_DIRECTORIES "${CURL_INCLUDE_DIRS}")
-        set(CURL_VERSION ${CURL_VERSION_STRING})
     endif()
 endif()
 

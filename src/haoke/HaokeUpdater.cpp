@@ -1300,8 +1300,8 @@ static void launchDesktopUpdateCheck(wxWindow* parent, bool manual)
                 const wxString msg = (vr.availability == "incompatible")
                     ? tr("发现新版本，但当前操作系统版本或架构暂不兼容。",
                          "A newer version exists, but is incompatible with your OS or architecture.")
-                    : tr("当前已是最新正式版本（1.9.5-haoke.1）。",
-                         "You are already running the latest release (1.9.5-haoke.1).");
+                    : tr("当前已是最新正式版本（1.9.5-haoke.2）。",
+                         "You are already running the latest release (1.9.5-haoke.2).");
                 wxMessageBox(msg, tr("检查浩科版更新", "Check for Haoke Updates"),
                              wxOK | wxICON_INFORMATION, parent);
             }

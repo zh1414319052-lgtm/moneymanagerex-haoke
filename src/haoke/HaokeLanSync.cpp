@@ -684,8 +684,8 @@ MergeStats HaokeLanSyncServer::mergeExternalDatabaseIntoCurrent(
             const wxString isoTime = (transDt.length() >= 19) ? transDt.Mid(11, 8) : wxString("12:00:00");
 
             const wxString payeeName = (ttype.id() == TrxType::e_transfer)
-                ? (srcAccounts.count(srcToAcctId) ? srcAccounts[srcToAcctId] : wxEmptyString)
-                : (srcPayees.count(srcPayeeId) ? srcPayees[srcPayeeId] : wxEmptyString);
+                ? (srcAccounts.count(srcToAcctId) ? srcAccounts[srcToAcctId] : wxString())
+                : (srcPayees.count(srcPayeeId) ? srcPayees[srcPayeeId] : wxString());
 
             const wxString fp = makeMergeFp(isoDate, ttype.key(), amount, payeeName, transNum);
             if ((!transNum.empty() && existingNumbers.count(transNum.Lower())) || existingFps.count(fp)) {
@@ -693,11 +693,11 @@ MergeStats HaokeLanSyncServer::mergeExternalDatabaseIntoCurrent(
                 continue;
             }
 
-            const wxString acctName = srcAccounts.count(srcAcctId) ? srcAccounts[srcAcctId] : wxEmptyString;
+            const wxString acctName = srcAccounts.count(srcAcctId) ? srcAccounts[srcAcctId] : wxString();
             const int64 dstAcctId = findAccountByHint(acctName, fallbackAcctId);
             int64 dstToAcctId = -1;
             if (ttype.id() == TrxType::e_transfer) {
-                const wxString toName = srcAccounts.count(srcToAcctId) ? srcAccounts[srcToAcctId] : wxEmptyString;
+                const wxString toName = srcAccounts.count(srcToAcctId) ? srcAccounts[srcToAcctId] : wxString();
                 dstToAcctId = findAccountByHint(toName, -1);
                 if (dstToAcctId <= 0 || dstToAcctId == dstAcctId) {
                     stats.skippedDuplicates++;

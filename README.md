@@ -1,20 +1,22 @@
-> **资金管理器扩展版（Money Manager Ex）浩科社区优化版 `1.9.5-haoke.1`（桌面端：Windows / macOS）**  
+> **资金管理器扩展版（Money Manager Ex）浩科社区优化版 `1.9.5-haoke.2`（桌面端：macOS arm64；Windows x64 基线 `1.9.5-haoke.1`）**  
 > 本仓库为基于上游开源项目 [Money Manager Ex (MMEX)](https://github.com/moneymanagerex/moneymanagerex) `v1.9.5`（commit `2a5613c2198b629f69ce9582af8f708bd437d6a1`，**GNU GPL v2.0**）的二次优化对应源码，**非上游官方发布**。  
 > - **统一公开下载页 / Official Haoke Download Page**：[https://www.haoke.org/software/9bd01770af47c65b](https://www.haoke.org/software/9bd01770af47c65b)  
 > - **配套 Android 版对应源码（GNU GPL v3.0）**：[zh1414319052-lgtm/android-money-manager-ex-haoke](https://github.com/zh1414319052-lgtm/android-money-manager-ex-haoke)
 >
-> ### 本版核心优化 / What's Included in `1.9.5-haoke.1`
+> ### 本版核心优化 / What's Included in `1.9.5-haoke.2` (macOS) & `1.9.5-haoke.1` (Windows)
 > - **风格 C 冰雾拟态毛玻璃界面与新图标**：重绘 7 帧 32-bit 应用图标（`16/24/32/48/64/128/256px` `.ico` / `.icns` / `.png` / `.xpm`），固化明暗双模式冰雾毛玻璃默认主题（`resources/haoke-theme/default/`）与可商用字体栈（`Noto Sans SC`，SIL OFL 1.1）。
 > - **8 项本地/局域网离线扩展功能**（不改标准 `.mmb` 表结构，与官方原版双向兼容）：微信/支付宝/银行账单智能导入与双重去重、局域网直连同步（PIN + 二维码 + SHA-256 + 增量合并）、极速记账模板与离线自然语言/短信解析、本地快照与一键时光机回滚、信用卡账单日/免息期计算与一键还款、月度财务健康体检与三色预算预警、小票图片无损感压缩与缩略图预览、报销与借入借出往来核销。
-> - **体验与合规修复**：系统第一语言严格映射（`zh*` → `资金管理器扩展版`，其余 → `Money Manager Ex`）、默认关闭匿名遥测（`SENDUSAGESTATS=false`）、上游若干拆分交易/附件/焦点/日期区间修复。
-> - **Ed25519 签名更新检查器**：内置基于纯 C++17 RFC 8032 Ed25519 + libcurl 严格 HTTPS 的签名更新检查（公钥 ID `haoke-updates-000ef7a45a5a58d5`，菜单栏「帮助 → 检查浩科版更新」），仅提示并在用户点击后跳转官方详情页，不静默下载执行。
+> - **体验、合规与 macOS arm64 适配修复**：系统第一语言严格映射（`zh*` → `资金管理器扩展版`，其余 → `Money Manager Ex`）、默认关闭匿名遥测（`SENDUSAGESTATS=false`）、上游若干拆分交易/附件/焦点/日期区间修复；`1.9.5-haoke.2` 补充修复 Apple Silicon (`arm64`) CMake `-msse4.2/-maes` 误加、macOS SDK `libcurl` 头文件检索顺序、`HaokeLanSync.cpp` 三元表达式 `wxString` 类型二义性、`mmApp.cpp` 加载多语言 `*.lproj/InfoPlist.strings` 引发 `wxMemoryFSHandler` 启动报错，以及 `scripts/build-macos.sh` 受控并发 `--parallel 4`。
+> - **Ed25519 签名更新检查器**：内置基于纯 C++17 RFC 8032 Ed25519 + libcurl 严格 HTTPS 的签名更新检查（公钥 ID `haoke-updates-000ef7a45a5a58d5`，菜单栏「帮助 → 检查更新」与「浩科扩展 → 检查浩科版更新」），仅提示并在用户点击后跳转官方详情页，不静默下载执行。
 >
 > ### 正式安装包校验与构建 / Formal Release Checksums & Build
+> - **macOS Apple Silicon (arm64) DMG** (`资金管理器扩展版_1.9.5-haoke.2_macOS_arm64.dmg`): `28,846,690` bytes, SHA-256 `9f65cb54b9e9ae595aae7dce8ca5b4d895d3b3c8c6943ed16936853673b5e450`  
+>   Signing: Ad-hoc deep signature (`codesign --force --deep --sign -`, `codesign --verify --deep --strict` PASS; static wxWidgets 3.3.4, zero Homebrew runtime dylib dependencies).
 > - **Windows x64 Formal Setup** (`资金管理器扩展版_1.9.5-haoke.1_Windows_x64_Setup.exe`): `26,886,992` bytes, SHA-256 `6048ec10f67a62633bfa54a01f4e259c0a3591078efcdf69bb6add6fb8d5e329`  
 >   Authenticode Signer: `CN=Haoke Tools` (Cert SHA-256 `7b901b9abb66eb94a376de231ba1df28d421cbec23e7f129923de66826591620`, DigiCert RFC3161 SHA-256 Timestamped).
 > - **Windows 构建**：CMake + Ninja + MSVC 2022 + wxWidgets 3.3.4 + Inno Setup 6（`installer/mmex-haoke-release.iss`）。
-> - **macOS 构建（arm64 / x86_64）**：`bash scripts/build-macos.sh`（自动完成 CMake Release 构建、多语言 `InfoPlist.strings` 打包与 `.dmg` 封装）。
-> - **已验证 / 已知边界**：已通过 MSVC `/W4 /utf-8` 零警告编译、内置 C++ Ed25519 验签自测（`mmex.exe --haoke-self-test-updater` 全 6 组用例 PASS）、7 帧 `MAINICON` 与 Style C 主题校验、Authenticode 签名与 Windows GUI 隔离启动验证；macOS `.dmg` 需在 Mac 主机运行脚本产出，Windows 真实完整账本主面板渲染待用户打开实际 `.mmb` 账本验证。
+> - **macOS 构建（arm64 / x86_64）**：`bash scripts/build-macos.sh`（默认受控并发 `--parallel 4`，自动完成 CMake Release 构建、多语言 `InfoPlist.strings` 打包与 `.dmg` 封装）。
+> - **已验证 / 已知边界**：macOS arm64 已通过 Apple Clang 21 + 静态 wxWidgets 3.3.4 Release 编译、`otool -L` 零外部动态库依赖校验、`--haoke-self-test-updater` 全 6 组 Ed25519 用例 PASS、`codesign --verify --deep --strict`、包体中英 `InfoPlist.strings` / Style C 图标与主题校验，以及 macOS 真机挂载 DMG 与中/英双语隔离启动零崩溃零弹窗验证（菜单栏自动点击与桌面实时截屏受系统辅助功能/录屏权限边界未自动操作，待用户桌面交互复核）；Windows 端已完成 MSVC `/W4 /utf-8` 零警告编译、Ed25519 自测、Authenticode 签名与隔离启动验证。
 >
 > ---
 >

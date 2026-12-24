@@ -15,7 +15,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ARCH="${1:-$(uname -m)}"
 BUILD_DIR="${MMEX_MACOS_BUILD_DIR:-/tmp/mmex-haoke-build-${ARCH}}"
 OUT_DIR="${MMEX_MACOS_OUT_DIR:-${REPO_ROOT}/dist-macos}"
-VERSION_LABEL="1.9.5-haoke.1"
+VERSION_LABEL="1.9.5-haoke.2"
 
 echo "==> Building Money Manager Ex (资金管理器扩展版) for macOS (${ARCH})"
 echo "    Source: ${REPO_ROOT}"
@@ -23,8 +23,10 @@ echo "    Build : ${BUILD_DIR}"
 
 export PATH="$(brew --prefix gettext 2>/dev/null || echo /opt/homebrew/opt/gettext)/bin:${PATH}"
 
-# Regenerate DB headers if needed
-python3 "${REPO_ROOT}/util/sqlite2cpp.py" "${REPO_ROOT}/database/tables.sql" >/dev/null 2>&1 || true
+# Regenerate DB headers only if missing (avoid polluting repo root)
+if [ ! -f "${REPO_ROOT}/src/table/AccountTable.h" ]; then
+  (cd "${REPO_ROOT}/src/table" && python3 "${REPO_ROOT}/util/sqlite2cpp.py" "${REPO_ROOT}/database/tables.sql") >/dev/null 2>&1 || true
+fi
 
 rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}" "${OUT_DIR}"
@@ -34,7 +36,8 @@ cmake -S "${REPO_ROOT}" -B "${BUILD_DIR}" \
   -DCMAKE_OSX_ARCHITECTURES="${ARCH}" \
   -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
 
-cmake --build "${BUILD_DIR}" --parallel
+JOBS="${MMEX_MACOS_JOBS:-4}"
+cmake --build "${BUILD_DIR}" --parallel "${JOBS}"
 
 APP_BUNDLE="${BUILD_DIR}/src/mmex.app"
 if [ ! -d "${APP_BUNDLE}" ]; then

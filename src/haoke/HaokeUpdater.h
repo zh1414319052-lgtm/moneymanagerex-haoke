@@ -76,7 +76,7 @@ public:
     static constexpr const char* kPinnedPublicKeyBase64 = "+8cSV1C+t+6GipgPi3a2zjZ4T3W/Z+tZDKzzO4tQXOY=";
     static constexpr const char* kWinPublisher = "CN=Haoke Tools";
     static constexpr const char* kWinCertSha256 = "7b901b9abb66eb94a376de231ba1df28d421cbec23e7f129923de66826591620";
-    static constexpr int kCurrentVersionCode = 1090501; // 1.9.5-haoke.1
+    static constexpr int kCurrentVersionCode = 1090502; // 1.9.5-haoke.2
 
     static bool verifyEd25519(
         const uint8_t pubKey32[32],
